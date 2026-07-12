@@ -1,0 +1,90 @@
+!
+! Dummy Cisco 2921 running-config -- for local testing only, no live device needed
+!
+version 15.1
+service timestamps debug datetime msec
+service timestamps log datetime msec
+!
+hostname R1-BRANCH
+!
+boot-start-marker
+boot-end-marker
+!
+enable secret 5 $1$dummy$hashvaluehere
+!
+no ip domain lookup
+!
+! --- Static routes ---
+ip route 10.9.9.0 255.255.255.0 10.2.2.2
+ip route 172.16.5.0 255.255.255.0 GigabitEthernet0/1
+ip route 0.0.0.0 0.0.0.0 203.0.113.1
+!
+! --- Interfaces ---
+interface GigabitEthernet0/0
+ description INSIDE-LAN
+ ip address 10.1.1.1 255.255.255.0
+ ip access-group INSIDE_IN in
+ duplex auto
+ speed auto
+!
+interface GigabitEthernet0/1
+ description DMZ
+ ip address 10.2.2.1 255.255.255.0
+ ip access-group DMZ_IN in
+ ip access-group DMZ_OUT out
+ duplex auto
+ speed auto
+!
+interface GigabitEthernet0/2
+ description WAN-UPLINK
+ ip address 203.0.113.2 255.255.255.0
+ ip access-group WAN_IN in
+ duplex auto
+ speed auto
+!
+interface GigabitEthernet0/3
+ description MGMT-VLAN
+ ip address 192.168.100.1 255.255.255.0
+ ip access-group MGMT_IN in
+ duplex auto
+ speed auto
+!
+! --- Named extended ACL ---
+ip access-list extended INSIDE_IN
+ permit tcp host 10.1.1.10 host 10.9.9.50 eq 3389
+ permit tcp 10.1.1.0 0.0.0.255 any eq 443
+ permit udp 10.1.1.0 0.0.0.255 any eq 53
+ deny ip any any log
+!
+ip access-list extended DMZ_OUT
+ permit tcp host 10.1.1.5 host 10.2.2.5 eq 443
+ permit tcp 10.1.1.0 0.0.0.255 any eq 22
+ permit icmp any any
+ deny ip any any log
+!
+ip access-list extended DMZ_IN
+ permit tcp any host 10.2.2.5 eq 80
+ permit tcp any host 10.2.2.5 eq 443
+ deny ip any any log
+!
+ip access-list extended WAN_IN
+ deny ip 10.0.0.0 0.255.255.255 any log
+ permit tcp any host 203.0.113.2 eq 443
+ deny ip any any log
+!
+! --- Named standard ACL ---
+ip access-list standard MGMT_IN
+ permit 192.168.100.0 0.0.0.255
+ deny any
+!
+! --- Legacy numbered extended ACL (unused by any interface, present for parsing practice) ---
+access-list 101 permit tcp host 10.1.1.10 host 10.9.9.50 eq 3389
+access-list 101 permit tcp host 10.1.1.20 host 172.16.5.30 eq 22
+access-list 101 deny ip any any
+!
+line con 0
+line vty 0 4
+ login
+ transport input ssh
+!
+end

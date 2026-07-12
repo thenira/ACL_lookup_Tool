@@ -1,0 +1,21 @@
+# Real router configs -- never commit these (may contain secrets, internal
+# IP schemes, SNMP strings, etc.). Only the dummy/sample config should be
+# tracked in this repo.
+*-running-config.txt
+*running-config*.txt
+!dummy_running_config.txt
+*.cfg
+*.conf
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+
+# Editor / OS cruft
+.vscode/
+.idea/
+.DS_Store
