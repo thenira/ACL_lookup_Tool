@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ACL Lookup Tool</title>
+<style>
+  :root {
+    --bg: #0a0e14;
+    --surface: #121820;
+    --surface-2: #1a222c;
+    --border: #232d3a;
+    --border-soft: #1a222c;
+    --text: #dce4ec;
+    --text-muted: #6b7d8f;
+    --text-dim: #47566a;
+
+    --green: #22c55e;
+    --green-bg: #22c55e1f;
+    --amber: #f0a020;
+    --amber-bg: #f0a0201f;
+    --red: #ef4444;
+    --red-bg: #ef44441f;
+    --slate: #7c8ba1;
+    --slate-bg: #7c8ba11f;
+    --accent: #818cf8;
+    --accent-bg: #818cf81f;
+
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+
+  body {
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, #131c2a 0%, transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    margin: 0;
+    padding: 40px 20px 70px;
+    line-height: 1.5;
+  }
+
+  .wrap { max-width: 940px; margin: 0 auto; }
+
+  /* ---- Header ---- */
+  header { margin-bottom: 30px; }
+
+  .mark { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .mark svg { flex-shrink: 0; }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin: 0 0 6px;
+  }
+
+  h1 {
+    font-size: 1.7rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin: 0;
+    color: #f2f6fa;
+  }
+
+  .tagline { color: var(--text-muted); font-size: 0.88rem; margin-top: 6px; max-width: 56ch; }
+
+  /* ---- Cards ---- */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+
+  .card-label {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin: 0 0 16px;
+  }
+
+  /* ---- Form ---- */
+  .flow-row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 12px;
+    align-items: end;
+    margin-bottom: 16px;
+  }
+  .flow-arrow-static {
+    color: var(--text-dim);
+    font-size: 1.2rem;
+    padding-bottom: 10px;
+  }
+  @media (max-width: 560px) {
+    .flow-row { grid-template-columns: 1fr; }
+    .flow-arrow-static { display: none; }
+  }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  label {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+    font-family: var(--mono);
+  }
+
+  input[type="text"], select, textarea {
+    width: 100%;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    color: var(--text);
+    padding: 10px 12px;
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input[type="text"]:focus, select:focus, textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-bg);
+  }
+  textarea { min-height: 150px; resize: vertical; }
+
+  .tabs { display: flex; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .tab-btn {
+    background: none; border: none; color: var(--text-muted);
+    font-family: var(--sans); font-size: 0.85rem; padding: 8px 14px;
+    cursor: pointer; border-bottom: 2px solid transparent;
+  }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .file-hint { font-size: 0.76rem; color: var(--text-dim); margin-top: 6px; }
+
+  button.primary {
+    background: var(--accent);
+    color: #0a0e14;
+    border: none;
+    border-radius: 7px;
+    padding: 12px 24px;
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 0.92rem;
+    cursor: pointer;
+    transition: filter .15s;
+    margin-top: 6px;
+  }
+  button.primary:hover { filter: brightness(1.1); }
+  button.primary:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+  .error-banner {
+    background: var(--red-bg);
+    border: 1px solid var(--red);
+    color: #ffb4ae;
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    margin-bottom: 18px;
+    display: none;
+  }
+  .error-banner.show { display: block; }
+
+  /* ---- Results ---- */
+  .results-section { display: none; }
+  .results-section.show { display: block; }
+
+  .checkpoint-card { margin-bottom: 20px; }
+  .checkpoint-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .checkpoint-title { font-family: var(--mono); font-size: 0.9rem; font-weight: 600; color: var(--text); }
+  .checkpoint-flow { font-family: var(--mono); font-size: 0.78rem; color: var(--text-muted); }
+
+  .verdict-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: var(--mono); font-size: 0.75rem; font-weight: 700;
+    padding: 4px 10px; border-radius: 20px; letter-spacing: 0.03em;
+  }
+  .verdict-pill.pass { background: var(--green-bg); color: var(--green); }
+  .verdict-pill.fail { background: var(--red-bg); color: var(--red); }
+
+  .path-svg { width: 100%; height: auto; display: block; }
+  .gate-fill-pass { fill: var(--green-bg); stroke: var(--green); }
+  .gate-fill-fail { fill: var(--red-bg); stroke: var(--red); }
+  .gate-fill-open { fill: var(--slate-bg); stroke: var(--slate); }
+  .gate-text-pass { fill: var(--green); }
+  .gate-text-fail { fill: var(--red); }
+  .gate-text-open { fill: var(--slate); }
+
+  .checkpoint-detail {
+    margin-top: 14px;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
+  .checkpoint-detail div { margin-bottom: 4px; }
+  .checkpoint-detail .line-label { color: var(--text-dim); }
+
+  /* ---- Info table ---- */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+  }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--text-dim); font-weight: 500; text-transform: uppercase; font-size: 0.68rem; letter-spacing: 0.05em; }
+  .table-scroll { overflow-x: auto; }
+
+  /* ---- Summary ---- */
+  .summary {
+    border-radius: 10px;
+    padding: 18px 20px;
+    font-family: var(--mono);
+    font-size: 0.92rem;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .summary.pass { background: var(--green-bg); border: 1px solid var(--green); color: var(--green); }
+  .summary.warn { background: var(--amber-bg); border: 1px solid var(--amber); color: var(--amber); }
+  .summary.fail { background: var(--red-bg); border: 1px solid var(--red); color: var(--red); }
+  .summary .summary-sub { color: var(--text-muted); font-size: 0.8rem; margin-top: 4px; }
+  .summary-icon { font-size: 1.1rem; line-height: 1.3; }
+
+  footer {
+    margin-top: 34px;
+    color: var(--text-dim);
+    font-size: 0.74rem;
+    font-family: var(--mono);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="mark">
+      <svg width="34" height="34" viewBox="0 0 34 34" fill="none">
+        <rect x="1" y="9" width="32" height="16" rx="4" stroke="#818cf8" stroke-width="1.6"/>
+        <circle cx="7" cy="17" r="1.6" fill="#22c55e"/>
+        <circle cx="12" cy="17" r="1.6" fill="#f0a020"/>
+        <circle cx="17" cy="17" r="1.6" fill="#7c8ba1"/>
+        <line x1="24" y1="13" x2="30" y2="13" stroke="#818cf8" stroke-width="1.4" stroke-linecap="round"/>
+        <line x1="24" y1="17" x2="30" y2="17" stroke="#818cf8" stroke-width="1.4" stroke-linecap="round"/>
+        <line x1="24" y1="21" x2="30" y2="21" stroke="#818cf8" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <p class="eyebrow">Offline &middot; Browser Edition</p>
+        <h1>ACL Lookup Tool</h1>
+      </div>
+    </div>
+    <p class="tagline">Checks whether a flow clears every ACL checkpoint it needs to &mdash; in both directions &mdash; using a saved running-config. Nothing leaves this browser tab.</p>
+  </header>
+
+  <div class="card">
+    <p class="card-label">Flow under test</p>
+
+    <div class="flow-row">
+      <div class="field">
+        <label for="srcIp">Source IP</label>
+        <input type="text" id="srcIp" placeholder="10.1.1.5">
+      </div>
+      <div class="flow-arrow-static">&#8594;</div>
+      <div class="field">
+        <label for="dstIp">Destination IP</label>
+        <input type="text" id="dstIp" placeholder="10.2.2.5">
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="protocol">Protocol</label>
+        <select id="protocol">
+          <option value="tcp">tcp</option>
+          <option value="udp">udp</option>
+          <option value="icmp">icmp</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="port">Destination Port</label>
+        <input type="text" id="port" placeholder="443 or any">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Running-config source</label>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="upload" type="button">Upload file</button>
+        <button class="tab-btn" data-tab="paste" type="button">Paste text</button>
+      </div>
+      <div class="tab-panel active" id="tab-upload">
+        <input type="file" id="configFile" accept=".txt,.cfg,.conf,text/plain">
+        <div class="file-hint">Read locally in your browser. Nothing is uploaded anywhere.</div>
+      </div>
+      <div class="tab-panel" id="tab-paste">
+        <textarea id="configPaste" placeholder="Paste the output of 'show running-config' here..."></textarea>
+      </div>
+    </div>
+
+    <div class="error-banner" id="errorBanner"></div>
+    <button class="primary" id="checkBtn" type="button">Check Flow</button>
+  </div>
+
+  <div class="results-section" id="resultsSection">
+
+    <div class="card checkpoint-card">
+      <div class="checkpoint-head">
+        <span class="checkpoint-title">Forwarding traffic</span>
+        <span class="verdict-pill" id="fwdPill"></span>
+      </div>
+      <div class="checkpoint-flow" id="fwdFlowLabel"></div>
+      <div id="fwdSvgWrap"></div>
+      <div class="checkpoint-detail" id="fwdDetail"></div>
+    </div>
+
+    <div class="card checkpoint-card">
+      <div class="checkpoint-head">
+        <span class="checkpoint-title">Response traffic</span>
+        <span class="verdict-pill" id="respPill"></span>
+      </div>
+      <div class="checkpoint-flow" id="respFlowLabel"></div>
+      <div id="respSvgWrap"></div>
+      <div class="checkpoint-detail" id="respDetail"></div>
+      <div class="file-hint" style="margin-top:10px;">Response is checked port-agnostically &mdash; the real reply uses the source's original ephemeral port, which varies per connection, so only rules that don't require a specific port (or use "established") count as a verified match here.</div>
+    </div>
+
+    <div class="card">
+      <p class="card-label">Flow details</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>IP</th><th>Interface</th><th>ACL In</th><th>ACL Out</th><th>Route</th></tr></thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="summary" id="summaryBox"></div>
+  </div>
+
+  <footer>Read-only &middot; parses a local config file only &middot; no device connection, no network calls</footer>
+</div>
+
+<script>
+/* =========================================================================
+   IP / network math helpers
+========================================================================= */
+function ipToInt(ip) {
+  if (typeof ip !== "string") return null;
+  const parts = ip.trim().split(".");
+  if (parts.length !== 4) return null;
+  const nums = parts.map(Number);
+  if (nums.some(n => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+  return ((nums[0] << 24) | (nums[1] << 16) | (nums[2] << 8) | nums[3]) >>> 0;
+}
+function intToIp(i) { return [(i>>>24)&255,(i>>>16)&255,(i>>>8)&255,i&255].join("."); }
+function popcount(x) { x = x>>>0; let c=0; while(x){c+=x&1;x>>>=1;} return c; }
+function prefixToMaskInt(p) { if (p<=0) return 0; return ((-1)<<(32-p))>>>0; }
+function makeNetwork(ipStr, prefixLen) {
+  const ipInt = ipToInt(ipStr);
+  if (ipInt === null) return null;
+  const maskInt = prefixToMaskInt(prefixLen);
+  const netInt = (ipInt & maskInt) >>> 0;
+  return { netInt, prefixLen, str: intToIp(netInt) + "/" + prefixLen };
+}
+function networkFromMask(ipStr, maskStr) {
+  const maskInt = ipToInt(maskStr);
+  if (maskInt === null) return null;
+  return makeNetwork(ipStr, popcount(maskInt));
+}
+function networkFromWildcard(ipStr, wildcardStr) {
+  const wildcardInt = ipToInt(wildcardStr);
+  if (wildcardInt === null) return null;
+  return makeNetwork(ipStr, popcount((~wildcardInt)>>>0));
+}
+function networkContains(net, ipInt) {
+  if (!net || ipInt === null) return false;
+  const maskInt = prefixToMaskInt(net.prefixLen);
+  return ((ipInt & maskInt)>>>0) === ((net.netInt & maskInt)>>>0);
+}
+function anyNetwork() { return makeNetwork("0.0.0.0", 0); }
+function hostNetwork(ipStr) { return makeNetwork(ipStr, 32); }
+
+/* =========================================================================
+   Validation
+========================================================================= */
+const BLOCKED_NETWORKS = [
+  makeNetwork("0.0.0.0", 8), makeNetwork("255.255.255.255", 32),
+  makeNetwork("127.0.0.0", 8), makeNetwork("224.0.0.0", 4), makeNetwork("240.0.0.0", 4),
+];
+function validateIp(ipStr) {
+  const ipInt = ipToInt(ipStr);
+  if (ipInt === null) return { ok:false, error:`Invalid IP address: ${ipStr}` };
+  for (const net of BLOCKED_NETWORKS) {
+    if (networkContains(net, ipInt)) return { ok:false, error:`Invalid IP address: ${ipStr} falls in a disallowed range (${net.str})` };
+  }
+  return { ok:true, ipInt };
+}
+function validateProtocol(str) {
+  const allowed = ["tcp","udp","icmp"];
+  const lower = (str||"").trim().toLowerCase();
+  if (!allowed.includes(lower)) return { ok:false, error:`Invalid Protocol: ${str}. Must be one of ${allowed.join(", ")}` };
+  return { ok:true, value: lower };
+}
+function validatePort(str) {
+  const s = (str||"").trim();
+  if (s.toLowerCase()==="any") return { ok:true, value:"any" };
+  const n = Number(s);
+  if (!Number.isInteger(n)) return { ok:false, error:`Invalid Port: ${str}. Must be a number between 1-65535, or 'any'` };
+  if (n<1 || n>65535) return { ok:false, error:`Invalid Port: ${str}. Must be between 1 and 65535` };
+  return { ok:true, value:n };
+}
+
+/* =========================================================================
+   Config parsing
+========================================================================= */
+function parseInterfaces(configText) {
+  const interfaces = {}; let current = null;
+  for (const raw of configText.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line.startsWith("interface ")) {
+      current = line.split("interface ")[1];
+      interfaces[current] = { network:null, aclIn:null, aclOut:null };
+    } else if (current && line.startsWith("ip address ")) {
+      const p = line.split(/\s+/); interfaces[current].network = networkFromMask(p[2], p[3]);
+    } else if (current && line.startsWith("ip access-group ")) {
+      const p = line.split(/\s+/);
+      if (p[3] === "in") interfaces[current].aclIn = p[2]; else interfaces[current].aclOut = p[2];
+    } else if (line === "!") { current = null; }
+  }
+  return interfaces;
+}
+function parseStaticRoutes(configText) {
+  const routes = [];
+  for (const raw of configText.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line.startsWith("ip route ")) {
+      const p = line.split(/\s+/);
+      routes.push({ network: networkFromMask(p[2], p[3]), nextHopOrInterface: p[4] });
+    }
+  }
+  return routes;
+}
+function parseAcls(configText) {
+  const acls = {}; let current = null;
+  for (const raw of configText.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line.startsWith("ip access-list ")) {
+      const p = line.split(/\s+/); current = p[3];
+      acls[current] = { type: p[2], lines: [] };
+    } else if (current && (line.startsWith("permit") || line.startsWith("deny"))) {
+      acls[current].lines.push(line);
+    } else if (line === "!") { current = null; }
+  }
+  return acls;
+}
+
+/* =========================================================================
+   Route / interface resolution
+========================================================================= */
+function resolveNextHopToInterface(nextHopIp, interfaces) {
+  const ipInt = ipToInt(nextHopIp);
+  if (ipInt === null) return null;
+  for (const name in interfaces) {
+    const data = interfaces[name];
+    if (data.network && networkContains(data.network, ipInt)) return name;
+  }
+  return null;
+}
+function resolveTarget(target, interfaces) {
+  const ipInt = ipToInt(target);
+  if (ipInt !== null) return resolveNextHopToInterface(target, interfaces);
+  return target;
+}
+function classifyRoute(ipStr, interfaces, staticRoutes) {
+  const ipInt = ipToInt(ipStr);
+  for (const name in interfaces) {
+    const data = interfaces[name];
+    if (data.network && networkContains(data.network, ipInt)) return { interfaceName:name, routeType:"Directly Connected" };
+  }
+  let bestMatch = null;
+  for (const route of staticRoutes) {
+    if (!route.network || route.network.prefixLen === 0) continue;
+    if (networkContains(route.network, ipInt)) {
+      if (!bestMatch || route.network.prefixLen > bestMatch.network.prefixLen) bestMatch = route;
+    }
+  }
+  if (bestMatch) return { interfaceName: resolveTarget(bestMatch.nextHopOrInterface, interfaces), routeType:"Static" };
+  for (const route of staticRoutes) {
+    if (route.network && route.network.prefixLen === 0) return { interfaceName: resolveTarget(route.nextHopOrInterface, interfaces), routeType:"Default" };
+  }
+  return { interfaceName:null, routeType:"Not Found" };
+}
+function getAclsForInterface(interfaceName, interfaces) {
+  if (!interfaceName || !(interfaceName in interfaces)) return { aclIn:null, aclOut:null };
+  const data = interfaces[interfaceName];
+  return { aclIn:data.aclIn, aclOut:data.aclOut };
+}
+
+/* =========================================================================
+   ACL rule parsing
+========================================================================= */
+function splitAclLine(line, aclType) {
+  const tokens = line.split(/\s+/);
+  const action = tokens[0];
+  if (aclType === "standard") return { action, protocol:"ip", remainder: tokens.slice(1) };
+  return { action, protocol: tokens[1], remainder: tokens.slice(2) };
+}
+function parseAddressToken(tokens, index) {
+  const token = tokens[index];
+  if (token === "any") return { network: anyNetwork(), nextIndex: index+1 };
+  if (token === "host") return { network: hostNetwork(tokens[index+1]), nextIndex: index+2 };
+  return { network: networkFromWildcard(tokens[index], tokens[index+1]), nextIndex: index+2 };
+}
+function parseAclRule(action, protocol, remainder, aclType) {
+  let idx = 0;
+  const src = parseAddressToken(remainder, idx); idx = src.nextIndex;
+  let destination;
+  if (aclType === "standard") { destination = anyNetwork(); }
+  else { const dst = parseAddressToken(remainder, idx); destination = dst.network; idx = dst.nextIndex; }
+  let port = null;
+  if (idx < remainder.length && remainder[idx] === "eq") port = remainder[idx+1];
+  return { action, protocol, source: src.network, destination, port };
+}
+
+/* =========================================================================
+   Matching
+========================================================================= */
+function ruleMatches(rule, srcIpInt, dstIpInt, protocol, port) {
+  if (rule.protocol !== "ip" && rule.protocol !== protocol) return false;
+  if (!networkContains(rule.source, srcIpInt)) return false;
+  if (!networkContains(rule.destination, dstIpInt)) return false;
+  if (rule.port !== null) {
+    if (port === "any") return false;
+    if (String(port) !== rule.port) return false;
+  }
+  return true;
+}
+function checkAcl(aclName, acls, srcIpInt, dstIpInt, protocol, port) {
+  if (!aclName || !(aclName in acls)) return { action:null, text:"No ACL configured" };
+  const aclType = acls[aclName].type;
+  for (const line of acls[aclName].lines) {
+    const { action, protocol:proto, remainder } = splitAclLine(line, aclType);
+    const rule = parseAclRule(action, proto, remainder, aclType);
+    if (ruleMatches(rule, srcIpInt, dstIpInt, protocol, port)) return { action, text: `${action.toUpperCase()} (matched: ${line})` };
+  }
+  return { action:"deny", text:"No matching rule (implicit deny)" };
+}
+
+/* =========================================================================
+   Report assembly
+========================================================================= */
+function buildInfoRows(srcIp, dstIp, interfaces, staticRoutes) {
+  return [srcIp, dstIp].map(ip => {
+    const { interfaceName, routeType } = classifyRoute(ip, interfaces, staticRoutes);
+    const { aclIn, aclOut } = getAclsForInterface(interfaceName, interfaces);
+    return { ip, interfaceName: interfaceName || "-", aclIn: aclIn || "-", aclOut: aclOut || "-", routeType };
+  });
+}
+
+function evaluateDirection(inAclName, outAclName, evalSrc, evalDst, protocol, port, acls) {
+  const evalSrcInt = ipToInt(evalSrc), evalDstInt = ipToInt(evalDst);
+  const inResult = inAclName ? checkAcl(inAclName, acls, evalSrcInt, evalDstInt, protocol, port) : { action:null, text:"No ACL configured" };
+  const outResult = outAclName ? checkAcl(outAclName, acls, evalSrcInt, evalDstInt, protocol, port) : { action:null, text:"No ACL configured" };
+  const inState = inResult.action === "permit" ? "pass" : (inResult.action === "deny" ? "fail" : "open");
+  const outState = outResult.action === "permit" ? "pass" : (outResult.action === "deny" ? "fail" : "open");
+  const permitted = inState !== "fail" && outState !== "fail";
+  return { inAclName, outAclName, inResult, outResult, inState, outState, permitted, flow: `${evalSrc} \u2192 ${evalDst}` };
+}
+
+/* =========================================================================
+   SVG packet-path diagram
+========================================================================= */
+function stateClass(prefix, state) { return `${prefix}-${state === "pass" ? "pass" : state === "fail" ? "fail" : "open"}`; }
+function stateIcon(state) { return state === "pass" ? "\u2713" : state === "fail" ? "\u2715" : "\u2013"; }
+
+function buildPathSvg(srcLabel, srcIp, gate1Label, gate1Name, gate1State, gate2Label, gate2Name, gate2State, dstLabel, dstIp) {
+  const w = 760, h = 132, midY = 66;
+  const boxes = { src:{x:6,w:118}, gate1:{x:186,w:120}, router:{x:366,w:26}, gate2:{x:454,w:120}, dst:{x:636,w:118} };
+  const escape = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+  function nodeBox(box, y0, hgt, label1, label2, extraClass) {
+    return `
+      <rect x="${box.x}" y="${y0}" width="${box.w}" height="${hgt}" rx="9"
+            class="${extraClass}" stroke-width="1.4"/>
+      <text x="${box.x + box.w/2}" y="${y0 + hgt/2 - 5}" text-anchor="middle"
+            font-family="var(--mono)" font-size="9.5" letter-spacing="0.06em"
+            fill="var(--text-dim)">${escape(label1)}</text>
+      <text x="${box.x + box.w/2}" y="${y0 + hgt/2 + 12}" text-anchor="middle"
+            font-family="var(--mono)" font-size="12" font-weight="600"
+            fill="var(--text)">${escape(label2)}</text>
+    `;
+  }
+
+  function gateBox(box, label, name, state) {
+    const cls = stateClass("gate-fill", state);
+    const textCls = stateClass("gate-text", state);
+    const nameDisplay = name || "no ACL";
+    return `
+      <rect x="${box.x}" y="30" width="${box.w}" height="72" rx="9" class="${cls}" stroke-width="1.4"/>
+      <text x="${box.x + box.w/2}" y="46" text-anchor="middle"
+            font-family="var(--mono)" font-size="9" letter-spacing="0.08em"
+            fill="var(--text-dim)">${escape(label)}</text>
+      <text x="${box.x + box.w/2}" y="64" text-anchor="middle"
+            font-family="var(--mono)" font-size="11.5" font-weight="600"
+            class="${textCls}">${escape(nameDisplay)}</text>
+      <text x="${box.x + box.w/2}" y="88" text-anchor="middle"
+            font-family="var(--mono)" font-size="16" font-weight="700"
+            class="${textCls}">${stateIcon(state)}</text>
+    `;
+  }
+
+  function connector(x1, x2) {
+    return `<line x1="${x1}" y1="${midY}" x2="${x2-6}" y2="${midY}" stroke="#2b3646" stroke-width="1.4"/>
+            <polygon points="${x2-6},${midY-4} ${x2},${midY} ${x2-6},${midY+4}" fill="#2b3646"/>`;
+  }
+
+  return `
+  <svg class="path-svg" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">
+    ${connector(boxes.src.x + boxes.src.w, boxes.gate1.x)}
+    ${connector(boxes.gate1.x + boxes.gate1.w, boxes.router.x)}
+    ${connector(boxes.router.x + boxes.router.w, boxes.gate2.x)}
+    ${connector(boxes.gate2.x + boxes.gate2.w, boxes.dst.x)}
+
+    ${nodeBox(boxes.src, 33, 66, "SRC", srcIp, "gate-fill-open")}
+    ${gateBox(boxes.gate1, gate1Label, gate1Name, gate1State)}
+
+    <circle cx="${boxes.router.x + boxes.router.w/2}" cy="${midY}" r="21" fill="#161f2b" stroke="#2b3646" stroke-width="1.4"/>
+    <text x="${boxes.router.x + boxes.router.w/2}" y="${midY+4}" text-anchor="middle" font-size="15">&#128225;</text>
+
+    ${gateBox(boxes.gate2, gate2Label, gate2Name, gate2State)}
+    ${nodeBox(boxes.dst, 33, 66, "DST", dstIp, "gate-fill-open")}
+  </svg>`;
+}
+
+/* =========================================================================
+   UI wiring
+========================================================================= */
+const $ = id => document.getElementById(id);
+
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    $("tab-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+function showError(msg) { $("errorBanner").textContent = msg; $("errorBanner").classList.add("show"); }
+function clearError() { $("errorBanner").classList.remove("show"); $("errorBanner").textContent = ""; }
+
+function getConfigText() {
+  return new Promise((resolve, reject) => {
+    const activeTab = document.querySelector(".tab-btn.active").dataset.tab;
+    if (activeTab === "paste") {
+      const text = $("configPaste").value;
+      if (!text.trim()) { reject("Paste the running-config text, or switch to Upload file."); return; }
+      resolve(text);
+    } else {
+      const fileInput = $("configFile");
+      if (!fileInput.files.length) { reject("Choose a running-config file, or switch to Paste text."); return; }
+      const reader = new FileReader();
+      reader.onload = e => resolve(e.target.result);
+      reader.onerror = () => reject("Could not read the selected file.");
+      reader.readAsText(fileInput.files[0]);
+    }
+  });
+}
+
+function renderDirection(prefix, title, direction) {
+  $(prefix + "FlowLabel").textContent = direction.flow;
+  const pill = $(prefix + "Pill");
+  pill.textContent = direction.permitted ? "PERMITTED" : "NOT PERMITTED";
+  pill.className = "verdict-pill " + (direction.permitted ? "pass" : "fail");
+
+  const [srcIp, dstIp] = direction.flow.split(" \u2192 ");
+  $(prefix + "SvgWrap").innerHTML = buildPathSvg(
+    "SOURCE", srcIp,
+    "INGRESS", direction.inAclName, direction.inState,
+    "EGRESS", direction.outAclName, direction.outState,
+    "DEST", dstIp
+  );
+
+  $(prefix + "Detail").innerHTML = `
+    <div><span class="line-label">Ingress [${direction.inAclName || "-"}]:</span> ${direction.inResult.text}</div>
+    <div><span class="line-label">Egress  [${direction.outAclName || "-"}]:</span> ${direction.outResult.text}</div>
+  `;
+}
+
+function renderInfoTable(rows) {
+  const body = $("resultsBody");
+  body.innerHTML = rows.map(r => `
+    <tr><td>${r.ip}</td><td>${r.interfaceName}</td><td>${r.aclIn}</td><td>${r.aclOut}</td><td>${r.routeType}</td></tr>
+  `).join("");
+}
+
+function renderSummary(forwarding, response) {
+  const box = $("summaryBox");
+  if (forwarding.permitted && response.permitted) {
+    box.className = "summary pass";
+    box.innerHTML = `<span class="summary-icon">&#9989;</span><div>This conversation is fully permitted, both directions.</div>`;
+  } else if (forwarding.permitted && !response.permitted) {
+    box.className = "summary warn";
+    box.innerHTML = `<span class="summary-icon">&#9888;&#65039;</span><div>Forward traffic is permitted, but the response is not.<div class="summary-sub">The initiating side will see this as a timeout &mdash; the SYN gets through, nothing comes back.</div></div>`;
+  } else {
+    box.className = "summary fail";
+    box.innerHTML = `<span class="summary-icon">&#10060;</span><div>Forward traffic is not permitted &mdash; the connection will not be established.</div>`;
+  }
+}
+
+$("checkBtn").addEventListener("click", async () => {
+  clearError();
+  $("resultsSection").classList.remove("show");
+
+  const srcIpVal = $("srcIp").value.trim();
+  const dstIpVal = $("dstIp").value.trim();
+  const protocolVal = $("protocol").value;
+  const portVal = $("port").value.trim();
+
+  const srcCheck = validateIp(srcIpVal); if (!srcCheck.ok) { showError(srcCheck.error); return; }
+  const dstCheck = validateIp(dstIpVal); if (!dstCheck.ok) { showError(dstCheck.error); return; }
+  const protoCheck = validateProtocol(protocolVal); if (!protoCheck.ok) { showError(protoCheck.error); return; }
+  const portCheck = validatePort(portVal); if (!portCheck.ok) { showError(portCheck.error); return; }
+
+  let configText;
+  try { configText = await getConfigText(); } catch (err) { showError(err); return; }
+
+  const interfaces = parseInterfaces(configText);
+  const staticRoutes = parseStaticRoutes(configText);
+  const acls = parseAcls(configText);
+
+  if (Object.keys(interfaces).length === 0) {
+    showError("No interfaces found in the supplied config. Double-check this is a full 'show running-config' capture.");
+    return;
+  }
+
+  const infoRows = buildInfoRows(srcIpVal, dstIpVal, interfaces, staticRoutes);
+  const [srcInfo, dstInfo] = infoRows;
+
+  const forwarding = evaluateDirection(
+    srcInfo.aclIn !== "-" ? srcInfo.aclIn : null,
+    dstInfo.aclOut !== "-" ? dstInfo.aclOut : null,
+    srcIpVal, dstIpVal, protoCheck.value, portCheck.value, acls
+  );
+  const response = evaluateDirection(
+    dstInfo.aclIn !== "-" ? dstInfo.aclIn : null,
+    srcInfo.aclOut !== "-" ? srcInfo.aclOut : null,
+    dstIpVal, srcIpVal, protoCheck.value, "any", acls
+  );
+
+  renderDirection("fwd", "Forwarding", forwarding);
+  renderDirection("resp", "Response", response);
+  renderInfoTable(infoRows);
+  renderSummary(forwarding, response);
+
+  $("resultsSection").classList.add("show");
+});
+</script>
+</body>
+</html>
